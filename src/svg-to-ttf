@@ -214,7 +214,7 @@ Item {
         name_prefix = self._css_namespace + '-'
         data = ""
         for index, name in objects.items():
-            data += f'\n.{name_prefix}{name}:before {{ content: "\{index:x}"; }}'
+            data += f'\n.{name_prefix}{name}:before {{ \n  content: "\{index:x}";\n}}'
 
         code = Template("""@font-face {
   font-family: '${FONT_NAME}';
@@ -408,7 +408,6 @@ if __name__ == '__main__':
     parser.add_argument('--qml-namespace', help='name of the QML namespace used in your .pro file', default='IconApp')
     parser.add_argument('--qml-element', help='name of the QML icon element for this font', default='Icon')
     parser.add_argument('--css-namespace', help='name of the CSS namespace used in your .css file', default='IconApp')
-    parser.add_argument('--css-element', help='name of the CSS namespace used in your .css file', default='IconApp')
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as spool:

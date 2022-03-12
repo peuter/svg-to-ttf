@@ -23,7 +23,7 @@ Using fonts may not be applicable in all cases, because there are also drawbacks
  * font editors are a bit special for people not comfortable with them
 
 `svg-to-ttf` is a small utility script that helps creating icon fonts to be used
-in *C++*-based applications. It crawls through a given directory and collects all SVGs, puts
+in *C++* or *CSS*-based applications. It crawls through a given directory and collects all SVGs, puts
 them in a TTF file and maintains a map where the font's character index is looked up by
 passing in the original SVG path.
 
@@ -64,11 +64,14 @@ optional arguments:
   --output OUTPUT       path where generated files are placed
   --strip-bounding-rect
                         path where generated files are placed
+  --target              build target can be either "cpp" (default) or "css"
   --qt                  whether to build Qt/QML style output files
   --qml-namespace QML_NAMESPACE
                         name of the QML namespace used in your .pro file
   --qml-element QML_ELEMENT
                         name of the QML icon element for this font
+   --css-namespace CSS_NAMESPACE
+                        name of the CSS namespace used in your .css file
 
 ```
 
