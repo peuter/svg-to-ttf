@@ -31,6 +31,8 @@ class SVGProcessor:
     _out_path = '.'
     _strip_rect = False
     _qt = False
+    _target = 'cpp'
+    _css_namespace = 'icons'
 
     def __init__(self, source_path, spool):
         self._path = source_path
@@ -40,6 +42,7 @@ class SVGProcessor:
         objects = {}
         objects_lt = {}
         index = 61000
+        name_offset = 0 if self._target == 'css' else 1
 
         for path in Path(self._path).rglob('*.svg'):
             try:
@@ -54,15 +57,21 @@ class SVGProcessor:
                     f.write(svg.prettify(formatter=XMLFormatter()))
 
                 objects[index] = spool_name
-                objects_lt[index] = os.path.splitext(str(path)[len(self._path) + 1:])[0]
+                objects_lt[index] = os.path.splitext(str(path)[len(self._path)+name_offset:])[0]
                 index += 1
 
         # Do font processing
         if self._make_font(objects):
-            self._write_header()
-            self._write_cpp(objects_lt)
-            if self._qt:
-                self._write_qml()
+            if self._target == 'css':
+                self._write_css(objects_lt)
+            elif self._target == 'cpp':
+                self._write_header()
+                self._write_cpp(objects_lt)
+                if self._qt:
+                    self._write_qml()
+            else:
+                print(f"{Colors.FAIL}✗{Colors.ENDC} unknown built target {Colors.BOLD}{self.target}{Colors.ENDC}")
+
 
     def _write_header(self):
         font_name = self._font_name.upper()
@@ -198,6 +207,44 @@ Item {
             f.write(code.substitute(FONT_NAME=font_name, NAME=self._font_name, COMPONENT=self._qml_namespace))
             print(f'{Colors.OK}✓{Colors.ENDC} {f.name} has been generated')
 
+
+    def _write_css(self, objects):
+        font_name = self._font_name
+        file_name = self._font_name + '.css'
+        name_prefix = self._css_namespace + '-'
+        data = ""
+        for index, name in objects.items():
+            data += f'\n.{name_prefix}{name}:before {{ content: "\{index:x}"; }}'
+
+        code = Template("""@font-face {
+  font-family: '${FONT_NAME}';
+  src: url('fonts/${FONT_NAME}.ttf?q00mzu') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+[class^="${COMPONENT}"], [class*=" ${COMPONENT}"] {
+  /* use !important to prevent issues with browser extensions that change fonts */
+  font-family: '${FONT_NAME}' !important;
+  speak: never;
+  font-style: normal;
+  font-weight: normal;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+
+  /* Better Font Rendering =========== */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+${DATA}
+""")
+
+        with open(os.path.join(self._out_path, file_name), 'w') as f:
+            f.write(code.substitute(FONT_NAME=font_name, NAME=self._font_name, COMPONENT=name_prefix, DATA=data))
+            print(f'{Colors.OK}✓{Colors.ENDC} {f.name} has been generated')
+
     def _process(self, svg, path):
         # Skip icons that have no square dimensions
         main = svg.find('svg')
@@ -274,11 +321,17 @@ Item {
         return True
 
     def __set_font_name(self, name):
-        allowed = set(string.ascii_lowercase + string.ascii_uppercase + string.digits + '_')
+        if self._target == 'css':
+            allowed = set(string.ascii_lowercase + string.ascii_uppercase + string.digits + '_' + '-')
+        else:
+            allowed = set(string.ascii_lowercase + string.ascii_uppercase + string.digits + '_')
         if set(name) <= allowed:
             self._font_name = name
         else:
-            print(f"{Colors.FAIL}✗{Colors.ENDC} only uppercase/lowercase characters, digits and _ are allowed for the font name")
+            if self._target == 'css':
+                print(f"{Colors.FAIL}✗{Colors.ENDC} only uppercase/lowercase characters, digits, _ and - are allowed for the font name")
+            else:
+                print(f"{Colors.FAIL}✗{Colors.ENDC} only uppercase/lowercase characters, digits and _ are allowed for the font name")
             exit()
 
     def __get_font_name(self):
@@ -306,6 +359,12 @@ Item {
         self._qt = data
 
     def __get_qt(self):
+        return self._qt
+
+    def __set_target(self, data):
+        self._target = data
+
+    def __get_target(self):
         return self._strip_rect
 
     def __set_qml_element(self, data):
@@ -319,14 +378,22 @@ Item {
 
     def __get_qml_namespace(self):
         return self._qml_namespace
+    
+    def __set_css_namespace(self, data):
+        self._css_namespace = data
+
+    def __get_css_namespace(self):
+        return self._css_namespace
 
     font_name = property(__get_font_name, __set_font_name)
     out = property(__get_out_path, __set_out_path)
     copyright = property(__get_copyright, __set_copyright)
     strip_rect = property(__get_strip_rect, __set_strip_rect)
+    target = property(__get_target, __set_target)
     qt = property(__get_qt, __set_qt)
     qml_namespace = property(__get_qml_namespace, __set_qml_namespace)
     qml_element = property(__get_qml_element, __set_qml_element)
+    css_namespace = property(__get_css_namespace, __set_css_namespace)
 
 
 if __name__ == '__main__':
@@ -336,20 +403,25 @@ if __name__ == '__main__':
     parser.add_argument('--copyright', help='copyright notice placed inside the generated TTF file', default='(C) 2020 GONICUS GmbH')
     parser.add_argument('--output', help='path where generated files are placed', default='.')
     parser.add_argument('--strip-bounding-rect', action="store_true", help='path where generated files are placed')
+    parser.add_argument('--target', '-t', default='cpp', help='[cpp,css] whether to build for a C++ or a CSS environment')
     parser.add_argument('--qt', action="store_true", help='whether to build Qt/QML style output files')
     parser.add_argument('--qml-namespace', help='name of the QML namespace used in your .pro file', default='IconApp')
     parser.add_argument('--qml-element', help='name of the QML icon element for this font', default='Icon')
+    parser.add_argument('--css-namespace', help='name of the CSS namespace used in your .css file', default='IconApp')
+    parser.add_argument('--css-element', help='name of the CSS namespace used in your .css file', default='IconApp')
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as spool:
         processor = SVGProcessor(args.source, spool)
+        processor.target = args.target
         processor.font_name = args.font_name
         processor.out = args.output
         processor.copyright = args.copyright
-        processor.strip_rect = args.strip_bounding_rect
+        processor.strip_rect = args.strip_bounding_rect        
         processor.qt = args.qt
         processor.qml_element = args.qml_element
         processor.qml_namespace = args.qml_namespace
+        processor.css_namespace = args.css_namespace
         processor.run()
 
     del processor
