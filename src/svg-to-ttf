@@ -33,6 +33,7 @@ class SVGProcessor:
     _qt = False
     _target = 'cpp'
     _css_namespace = 'icons'
+    _view_box = None
 
     def __init__(self, source_path, spool):
         self._path = source_path
@@ -218,7 +219,7 @@ Item {
 
         code = Template("""@font-face {
   font-family: '${FONT_NAME}';
-  src: url('fonts/${FONT_NAME}.ttf?q00mzu') format('truetype');
+  src: url('${FONT_NAME}.ttf?q00mzu') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: block;
@@ -248,6 +249,8 @@ ${DATA}
     def _process(self, svg, path):
         # Skip icons that have no square dimensions
         main = svg.find('svg')
+        width = 0
+        height = 0
         if 'width' in main and 'height' in main:
             if main['width'] != main['height']:
                 print(f"{Colors.WARN}⚠{Colors.ENDC} {Colors.BOLD}{path}{Colors.ENDC} aspect ratio is not 1:1 - skipping")
@@ -256,6 +259,9 @@ ${DATA}
             # Remove unit from size
             width = int(re.findall(r'\d+', main['width'])[0])
             height = int(re.findall(r'\d+', main['height'])[0])
+        
+        if self._view_box is not None:
+            main['viewBox'] = self._view_box
 
         # Remove bounding rectangles if any
         if self._strip_rect:
@@ -385,6 +391,12 @@ ${DATA}
     def __get_css_namespace(self):
         return self._css_namespace
 
+    def __set_view_box(self, data):
+        self._view_box = data
+
+    def __get_view_box(self):
+        return self._view_box
+
     font_name = property(__get_font_name, __set_font_name)
     out = property(__get_out_path, __set_out_path)
     copyright = property(__get_copyright, __set_copyright)
@@ -394,6 +406,7 @@ ${DATA}
     qml_namespace = property(__get_qml_namespace, __set_qml_namespace)
     qml_element = property(__get_qml_element, __set_qml_element)
     css_namespace = property(__get_css_namespace, __set_css_namespace)
+    view_box = property(__get_view_box, __set_view_box)
 
 
 if __name__ == '__main__':
@@ -408,6 +421,7 @@ if __name__ == '__main__':
     parser.add_argument('--qml-namespace', help='name of the QML namespace used in your .pro file', default='IconApp')
     parser.add_argument('--qml-element', help='name of the QML icon element for this font', default='Icon')
     parser.add_argument('--css-namespace', help='name of the CSS namespace used in your .css file', default='IconApp')
+    parser.add_argument('--view-box', help='override the viewBox setting in the source SVGs')
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as spool:
@@ -421,6 +435,7 @@ if __name__ == '__main__':
         processor.qml_element = args.qml_element
         processor.qml_namespace = args.qml_namespace
         processor.css_namespace = args.css_namespace
+        processor.view_box = args.view_box
         processor.run()
 
     del processor
