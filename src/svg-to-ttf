@@ -269,6 +269,11 @@ ${DATA}
                 if int(re.findall(r'\d+', rect['height'])[0]) == height and int(re.findall(r'\d+', rect['width'])[0]) == width:
                     rect.extract()
 
+        # remove all element with style= display:none
+        for path_element in svg.find_all('path'):
+            if re.match(r'display:\s?none;', path_element['style']):
+                path_element.extract()
+
         # Find element
         element = self._findElement(svg)
 
@@ -279,7 +284,7 @@ ${DATA}
 
         # Check if there's more than one element
         if len(svg.find_all(element)) != 1:
-            print(f"{Colors.INFO}🛈{Colors.ENDC} file {Colors.BOLD}{path}{Colors.ENDC} has no too many elements")
+            print(f"{Colors.INFO}🛈{Colors.ENDC} file {Colors.BOLD}{path}{Colors.ENDC} has too many elements")
 
         # Skip icons that use a 'rotate'
         if svg.find(element, transform=re.compile('^rotate\(')):
