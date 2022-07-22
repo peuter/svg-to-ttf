@@ -10,7 +10,7 @@ from string import Template
 from pathlib import Path
 from bs4 import BeautifulSoup
 from bs4.formatter import XMLFormatter
-
+import psMat
 
 class Colors:
     OK = '\033[92m'
@@ -34,6 +34,7 @@ class SVGProcessor:
     _target = 'cpp'
     _css_namespace = 'icons'
     _view_box = None
+    _translate = None
 
     def __init__(self, source_path, spool):
         self._path = source_path
@@ -300,6 +301,19 @@ ${DATA}
 
         return None
 
+
+    def fit_glyph_box(self, glyph, percent):
+        '''Scale a font to nearly fit a square.'''
+        bounding = glyph.boundingBox() # xmin, ymin, xmax, ymax
+        gwidth = (bounding[2] - bounding[0])
+        gheight = (bounding[3] - bounding[1])
+        if not gwidth or not gheight:
+            return
+        if 0.64*max(gwidth, gheight) < min(gwidth, gheight):
+            rate = min(((gwidth - gheight)*percent + gwidth)/gwidth, ((gheight - gwidth)*percent + gheight)/gheight  )
+            matrix = psMat.scale(rate,rate)
+            glyph.transform(matrix)
+
     def _make_font(self, objects):
         first = True
         font = fontforge.font()
@@ -308,17 +322,24 @@ ${DATA}
         font.familyname = self._font_name
         font.fullname = self._font_name
         font.copyright = self._copyright
+        transform = None 
+        if self.translate is not None:           
+            transform = psMat.translate(self.translate["x"], self.translate["y"]) #-150, 100
 
         for index, path in objects.items():
             if first:
                 char = font.createChar(87)
                 char.importOutlines(str(path))
+                if transform is not None:
+                    char.transform(transform)
                 first = False
 
             char = font.createChar(index)
 
             try:
                 char.importOutlines(str(path))
+                if transform is not None:
+                    char.transform(transform)
             except FileNotFoundError:
                 print(f"{Colors.FAIL}✗{Colors.ENDC} file not found {Colors.BOLD}{path}{Colors.ENDC}")
                 return False
@@ -402,6 +423,16 @@ ${DATA}
     def __get_view_box(self):
         return self._view_box
 
+    def __set_translate(self, data):
+        [x, y] = [int(x) for x in data.split(",")]
+        self._translate = {
+            "x": x,
+            "y": y
+        }
+
+    def __get_translate(self):
+        return self._translate
+
     font_name = property(__get_font_name, __set_font_name)
     out = property(__get_out_path, __set_out_path)
     copyright = property(__get_copyright, __set_copyright)
@@ -412,6 +443,7 @@ ${DATA}
     qml_element = property(__get_qml_element, __set_qml_element)
     css_namespace = property(__get_css_namespace, __set_css_namespace)
     view_box = property(__get_view_box, __set_view_box)
+    translate = property(__get_translate, __set_translate)
 
 
 if __name__ == '__main__':
@@ -427,6 +459,7 @@ if __name__ == '__main__':
     parser.add_argument('--qml-element', help='name of the QML icon element for this font', default='Icon')
     parser.add_argument('--css-namespace', help='name of the CSS namespace used in your .css file', default='IconApp')
     parser.add_argument('--view-box', help='override the viewBox setting in the source SVGs')
+    parser.add_argument('--translate', help='translate glyphs (x,y)')
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as spool:
@@ -441,6 +474,7 @@ if __name__ == '__main__':
         processor.qml_namespace = args.qml_namespace
         processor.css_namespace = args.css_namespace
         processor.view_box = args.view_box
+        processor.translate = args.translate
         processor.run()
 
     del processor
