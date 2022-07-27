@@ -45,8 +45,9 @@ class SVGProcessor:
         objects_lt = {}
         index = 61000
         name_offset = 0 if self._target == 'css' else 1
-
-        for path in Path(self._path).rglob('*.svg'):
+        paths = [self._path] if self._path[-4:] == ".svg" else sorted(Path(self._path).rglob('*.svg'))
+        
+        for path in paths:
             try:
                 svg = BeautifulSoup(open(path).read().encode('utf-8'), 'xml')
             except FileNotFoundError:
@@ -330,6 +331,9 @@ ${DATA}
             if first:
                 char = font.createChar(87)
                 char.importOutlines(str(path))
+                char.removeOverlap()
+                char.correctDirection()
+                char.round()
                 if transform is not None:
                     char.transform(transform)
                 first = False
@@ -338,6 +342,9 @@ ${DATA}
 
             try:
                 char.importOutlines(str(path))
+                char.removeOverlap()
+                char.correctDirection()
+                char.round()
                 if transform is not None:
                     char.transform(transform)
             except FileNotFoundError:
