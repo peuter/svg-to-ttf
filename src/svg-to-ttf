@@ -468,19 +468,19 @@ if __name__ == '__main__':
     parser.add_argument('--translate', help='translate glyphs (x,y)')
     args = parser.parse_args()
 
- #   with open('/tmp/icons') as spool:
-    processor = SVGProcessor(args.source, '/tmp/icons')
-    processor.target = args.target
-    processor.font_name = args.font_name
-    processor.out = args.output
-    processor.copyright = args.copyright
-    processor.strip_rect = args.strip_bounding_rect        
-    processor.qt = args.qt
-    processor.qml_element = args.qml_element
-    processor.qml_namespace = args.qml_namespace
-    processor.css_namespace = args.css_namespace
-    processor.view_box = args.view_box
-    processor.translate = args.translate
-    processor.run()
+    with tempfile.TemporaryDirectory() as spool:
+        processor = SVGProcessor(args.source, spool)
+        processor.target = args.target
+        processor.font_name = args.font_name
+        processor.out = args.output
+        processor.copyright = args.copyright
+        processor.strip_rect = args.strip_bounding_rect        
+        processor.qt = args.qt
+        processor.qml_element = args.qml_element
+        processor.qml_namespace = args.qml_namespace
+        processor.css_namespace = args.css_namespace
+        processor.view_box = args.view_box
+        processor.translate = args.translate
+        processor.run()
 
     del processor
