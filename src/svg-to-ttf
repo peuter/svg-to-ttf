@@ -269,12 +269,11 @@ ${DATA}
         if self._strip_rect:
             for rect in svg.find_all('rect'):
                 if int(re.findall(r'\d+', rect['height'])[0]) == height and int(re.findall(r'\d+', rect['width'])[0]) == width:
-                    rect.extract()
+                    rect.decompose()
 
         # remove all element with style= display:none
-        for path_element in svg.find_all('path'):
-            if re.match(r'display:\s?none;', path_element['style']):
-                path_element.extract()
+        for group_element in svg.find_all(style=re.compile(r'display:\s?none;')):
+            group_element.decompose()
 
         # Find element
         element = self._findElement(svg)
@@ -469,19 +468,19 @@ if __name__ == '__main__':
     parser.add_argument('--translate', help='translate glyphs (x,y)')
     args = parser.parse_args()
 
-    with tempfile.TemporaryDirectory() as spool:
-        processor = SVGProcessor(args.source, spool)
-        processor.target = args.target
-        processor.font_name = args.font_name
-        processor.out = args.output
-        processor.copyright = args.copyright
-        processor.strip_rect = args.strip_bounding_rect        
-        processor.qt = args.qt
-        processor.qml_element = args.qml_element
-        processor.qml_namespace = args.qml_namespace
-        processor.css_namespace = args.css_namespace
-        processor.view_box = args.view_box
-        processor.translate = args.translate
-        processor.run()
+ #   with open('/tmp/icons') as spool:
+    processor = SVGProcessor(args.source, '/tmp/icons')
+    processor.target = args.target
+    processor.font_name = args.font_name
+    processor.out = args.output
+    processor.copyright = args.copyright
+    processor.strip_rect = args.strip_bounding_rect        
+    processor.qt = args.qt
+    processor.qml_element = args.qml_element
+    processor.qml_namespace = args.qml_namespace
+    processor.css_namespace = args.css_namespace
+    processor.view_box = args.view_box
+    processor.translate = args.translate
+    processor.run()
 
     del processor
