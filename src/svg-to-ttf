@@ -353,7 +353,6 @@ ${DATA}
             char = font.createChar(index)
 
             try:
-                print(path)
                 char.importOutlines(str(path))
                 char.removeOverlap()
                 char.correctDirection()
