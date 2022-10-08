@@ -35,6 +35,7 @@ class SVGProcessor:
     _css_namespace = 'icons'
     _view_box = None
     _translate = None
+    _glyph_size = None
 
     def __init__(self, source_path, spool):
         self._path = source_path
@@ -302,17 +303,26 @@ ${DATA}
         return None
 
 
-    def fit_glyph_box(self, glyph, percent):
+    def fit_glyph_box(self, glyph, targetHeight, padding = 10):
         '''Scale a font to nearly fit a square.'''
         bounding = glyph.boundingBox() # xmin, ymin, xmax, ymax
         gwidth = (bounding[2] - bounding[0])
         gheight = (bounding[3] - bounding[1])
         if not gwidth or not gheight:
             return
-        if 0.64*max(gwidth, gheight) < min(gwidth, gheight):
-            rate = min(((gwidth - gheight)*percent + gwidth)/gwidth, ((gheight - gwidth)*percent + gheight)/gheight  )
-            matrix = psMat.scale(rate,rate)
-            glyph.transform(matrix)
+        ratio = min(1.0, gheight / gwidth)
+        factor = ((targetHeight * ratio - 2 * padding) / gheight)
+        matrix = psMat.scale(factor)
+        glyph.transform(matrix)
+
+        bounding = glyph.boundingBox() # xmin, ymin, xmax, ymax
+        gwidth = (bounding[2] - bounding[0])
+        gheight = (bounding[3] - bounding[1])
+        leftX = glyph.width/2 - gwidth/2
+        deltaX = leftX - bounding[0]
+        deltaY = (targetHeight - 2 * padding - bounding[3]) - 100
+        matrix = psMat.translate(deltaX,deltaY)
+        glyph.transform(matrix)
 
     def _make_font(self, objects):
         first = True
@@ -322,6 +332,7 @@ ${DATA}
         font.familyname = self._font_name
         font.fullname = self._font_name
         font.copyright = self._copyright
+        glyph_size = self._glyph_size
         transform = None 
         if self.translate is not None:           
             transform = psMat.translate(self.translate["x"], self.translate["y"]) #-150, 100
@@ -333,6 +344,8 @@ ${DATA}
                 char.removeOverlap()
                 char.correctDirection()
                 char.round()
+                if glyph_size is not None:
+                    self.fit_glyph_box(char, glyph_size)
                 if transform is not None:
                     char.transform(transform)
                 first = False
@@ -340,10 +353,13 @@ ${DATA}
             char = font.createChar(index)
 
             try:
+                print(path)
                 char.importOutlines(str(path))
                 char.removeOverlap()
                 char.correctDirection()
                 char.round()
+                if glyph_size is not None:
+                    self.fit_glyph_box(char, glyph_size)
                 if transform is not None:
                     char.transform(transform)
             except FileNotFoundError:
@@ -430,14 +446,23 @@ ${DATA}
         return self._view_box
 
     def __set_translate(self, data):
-        [x, y] = [int(x) for x in data.split(",")]
-        self._translate = {
-            "x": x,
-            "y": y
-        }
+        if data is not None:
+            [x, y] = [int(x) for x in data.split(",")]
+            self._translate = {
+                "x": x,
+                "y": y
+            }
+        else:        
+            self._translate = None
 
     def __get_translate(self):
         return self._translate
+
+    def __set_glyph_size(self, data):
+        self._glyph_size = int(data)
+
+    def __get_glyph_size(self):
+        return self._glyph_size
 
     font_name = property(__get_font_name, __set_font_name)
     out = property(__get_out_path, __set_out_path)
@@ -450,6 +475,7 @@ ${DATA}
     css_namespace = property(__get_css_namespace, __set_css_namespace)
     view_box = property(__get_view_box, __set_view_box)
     translate = property(__get_translate, __set_translate)
+    glyph_size = property(__get_glyph_size, __set_glyph_size)
 
 
 if __name__ == '__main__':
@@ -466,6 +492,7 @@ if __name__ == '__main__':
     parser.add_argument('--css-namespace', help='name of the CSS namespace used in your .css file', default='IconApp')
     parser.add_argument('--view-box', help='override the viewBox setting in the source SVGs')
     parser.add_argument('--translate', help='translate glyphs (x,y)')
+    parser.add_argument('--glyph-size', help='glyph size')
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as spool:
